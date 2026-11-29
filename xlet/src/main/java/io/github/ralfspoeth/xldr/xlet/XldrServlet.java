@@ -47,9 +47,16 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  * constraint belongs in front of it. Deliberately not {@code @MultipartConfig}
  * either - see {@link #doPost}.
  * <p>
- * One instance serves every request. Everything read in {@link #init()} is
- * immutable afterwards and the semaphore is thread-safe, so there is no per-request
- * state on this object and none is wanted.
+ * One instance serves every request, and nothing on it is per-request. The
+ * {@code DataSource}, the semaphore, the limits and the environment are read in
+ * {@link #init()} and never change afterwards.
+ * <p>
+ * The specs are the exception, since 1.4.0: {@link #reloadSpecs()} swaps the
+ * registry for one built from the directory again. That is one assignment of an
+ * immutable registry to a {@code volatile} field, so a request resolves against the
+ * old set or the new and never a mixture, and a load already running is untouched -
+ * it resolved its {@link MappingSpec} before the swap and holds something
+ * immutable.
  */
 public class XldrServlet extends HttpServlet {
 
@@ -114,11 +121,10 @@ public class XldrServlet extends HttpServlet {
      * leak that loader and everything under it. Nothing else here needs undoing -
      * the {@code DataSource} belongs to the container, the specs are immutable,
      * and a load in flight holds no state on this object.
-     */
-    /**
+     * <p>
      * Re-read the specs and serve what is there now.
-     *
-     * <p>For a deployment that installs specs while running - an administrative
+     * <p>
+     * For a deployment that installs specs while running - an administrative
      * front end that accepts them over HTTP, a configuration directory somebody
      * edits - instead of restarting to pick one up. The servlet reads its specs
      * in {@link #init()} and would otherwise never look again.
