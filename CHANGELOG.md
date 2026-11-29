@@ -7,7 +7,41 @@ listed under **Added**; anything incompatible waits for a `2.0` and is listed un
 The versions are the git tags `xldr-<version>`; the published artifacts carry the same version under the group
 `io.github.ralfspoeth.xldr`.
 
-## Unreleased
+## 1.4.2
+
+A patch, by the same rule 1.4.1 followed: it fixes something and adds nothing a consumer can reach. No public
+member changed - the two `toString`s it adds override `Object`'s - the mapping-spec format is untouched, and
+`mapping-spec-1.0` remains its schema and covers 1.0 through 1.4.2. The one judgement call is below, under
+**Changed**: `xlet` now emits DEBUG records it did not emit before, which is new output and not a new API, and the
+module descriptor's `requires static` is on an annotation that does not survive compilation.
+
+### Changed
+
+- **`xlet` logs through `log-weaver` rather than by hand.** `server` has been woven since 0.13; `xlet` kept its own
+  `System.Logger` calls, and the two modules therefore said the same kind of thing in two different ways. Five
+  methods in `XldrServlet` and `SpecRegistry` now carry `@Log`, and the weaver writes the entry and exit records
+  from the annotation during `process-classes`.
+
+  What a deployment sees, with DEBUG enabled, is records from five methods that were previously silent:
+  `baseType` and `inherited` in the servlet, `hidden`, `nameOf` and `get` in the registry. The one worth naming is
+  `inherited`, which resolves an init-param against the context-param of the same name and is where a
+  deployment's configuration actually comes from - never visible until now, and answering with
+  `configuration: XldrServlet.inherited(specs) -> /etc/xldr/specs` a question that otherwise needs a debugger. It
+  is called with `specs`, `catalog` and `schema` and nothing else; `env.*` values are read elsewhere and are still
+  never logged, only their keys. `get` carries `logReturn = false`, a `MappingSpec` in a log line being a wall of
+  text that answers nothing the call itself does not.
+
+  Nothing is asked of a consumer. The annotations are stripped from the class files after the weaver reads them,
+  so `module-info` declares `requires static io.github.ralfspoeth.log.api` - a compile-time dependency of this
+  module's own build and not of anybody who requires it.
+
+  `xlet` is the only module whose build names the plugin. The version and the execution are managed in the root
+  pom so that adopting the weaver elsewhere is one plugin declaration, but it is activated in exactly one place,
+  which keeps bytecode rewriting in this build to one artifact until there is a reason to widen it.
+
+- **`log-weaver` 1.0 to 1.2, and PostgreSQL's driver 42.7.14 to 42.7.15.** The weaver bump is what makes the entry
+  above possible: 1.2 taught `@Log` a `message` prefix, an `exceptionMessage`, and `catchExceptions`, and the
+  prefix is what lets a woven record read as prose followed by the mechanical part rather than instead of it.
 
 ### Fixed
 
