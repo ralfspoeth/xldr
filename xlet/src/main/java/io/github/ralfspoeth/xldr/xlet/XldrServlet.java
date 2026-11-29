@@ -50,7 +50,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  * <p>
  * One instance serves every request, and nothing on it is per-request. The
  * {@code DataSource}, the semaphore, the limits and the environment are read in
- * {@link #init()} and never change afterwards.
+ * {@link #init()} and never change later.
  * <p>
  * The specs are the exception, since 1.4.0: {@link #reloadSpecs()} swaps the
  * registry for one built from the directory again. That is one assignment of an
@@ -102,8 +102,7 @@ public class XldrServlet extends HttpServlet {
         specs = SpecRegistry.read(getServletContext(), inherited("specs"));
         dataSource = dataSource();
         environment = environment();
-        target = target();
-        refuseUnusableTarget();
+        target = refuseUnusable(target());
         int concurrent = number("maxConcurrentLoads", 4);
         permits = new Semaphore(concurrent);
         acquireTimeoutMillis = number("acquireTimeoutMillis", 2_000);
@@ -412,6 +411,23 @@ public class XldrServlet extends HttpServlet {
      * {@code env.properties}. Context-params first so that a servlet's own
      * init-params override them, the more specific winning.
      */
+    /**
+     * What a spec's {@code ${env.…}} expressions resolve against: the
+     * context's init-params and then the servlet's own, under an {@code env.}
+     * prefix.
+     *
+     * <p><strong>Not the process environment</strong>, which the prefix
+     * invites and which the README claimed until 1.4.2. No
+     * {@code System.getenv} and no system properties. For a war that is the
+     * container's own contract - {@code web.xml} is where a deployment says
+     * what it is - and a deployment that cannot edit a file inside its own war
+     * has whatever registers this servlet do the injection, as
+     * {@code xldr-xui} does from its own configuration.
+     *
+     * <p>Keys are logged and values are not. An {@code env.} value is
+     * substituted into a spec, so a deployment will eventually put a
+     * credential in one.
+     */
     private Map<String, Object> environment() {
         var env = new HashMap<String, Object>();
         var context = getServletContext();
@@ -458,7 +474,7 @@ public class XldrServlet extends HttpServlet {
      * Refuses at startup a {@code schema} or {@code catalog} this database will
      * not take, so that the servlet does not come up half-configured.
      * <p>
-     * Everything else here is settled at initialisation or not at all, and this
+     * Everything else here is settled at initialization or not at all, and this
      * was the one exception: whether a database accepts a catalog in an insert is
      * something only a connection can answer, and the loader gets one per
      * request - so PostgreSQL and a {@code catalog} init-param used to be a
@@ -473,14 +489,15 @@ public class XldrServlet extends HttpServlet {
      * all. That is a real change in behaviour and not one this setting is
      * entitled to make on everyone's behalf.
      */
-    private void refuseUnusableTarget() throws ServletException {
-        if (!target.isEmpty()) {
+    private Target refuseUnusable(Target given) throws ServletException {
+        if (!given.isEmpty()) {
             try (var connection = dataSource.getConnection()) {
                 Loader.refuseUnusableTarget(target, connection);
             } catch (SQLException e) {
                 throw new ServletException(e.getMessage(), e);
             }
         }
+        return given;
     }
 
     /**

@@ -208,7 +208,7 @@ the wildcard.
 | `<root>/<feed>/spec.json`                 | `/WEB-INF/specs/<name>.json` (or `.xml`)                             |
 | the feed's `in/` directory                | `POST …?spec=<name>`                                                 |
 | `delivery.properties`                     | the request; an HTTP body is complete or it is not                   |
-| `env.properties`                          | the servlet's init- and context-params, under the same `env.` prefix |
+| `env.properties`                          | the servlet's init- and context-params, under the same `env.` prefix - not the process environment |
 | `jdbc.*` in `xldr.properties`             | a `DataSource` from JNDI                                             |
 | `Watcher` + `FeedRegistry` reconciliation | `init()`, and `reloadSpecs()` if something calls it                  |
 | `archive/`                                | the `200` response                                                   |
@@ -339,7 +339,23 @@ under `/WEB-INF/`, where the container's own access control covers them.
 
 The `env.` convention is unchanged from the file server, so a spec moves between the
 two without editing: only where the values come from differs, a properties file there
-and the container's environment here.
+and the deployment descriptor here.
+
+**Not the process environment**, which the sentence above said until 1.4.2 and which
+is worth being plain about, since the prefix invites the assumption. `env.*` is read
+from the servlet's init-params and the context's init-params and from nowhere else -
+no `System.getenv`, no system properties. For a war that is the servlet container's
+own contract: `web.xml` is where a deployment says what this deployment is.
+
+A containerised war, which cannot edit a file inside itself, needs that injection done
+by whatever registers the servlet. [xldr-xui](https://github.com/ralfspoeth/xldr-xui)
+is one answer: it registers this servlet programmatically and passes init-params from
+its own configuration, which already reads the environment and system properties, so
+`env.` values arrive from wherever that deployment keeps them. Tomcat's `context.xml`
+and the equivalents elsewhere are another.
+
+Values are never logged, only their keys - an `env.` value is substituted into a spec,
+and a deployment will eventually put a credential in one.
 
 `schema` and `catalog` are the same two words a feed's `target.properties` uses, and for
 the same reason: a spec names a table and nothing more, so that it can travel from test
