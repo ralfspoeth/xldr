@@ -75,6 +75,40 @@ public record Config(
     }
 
     /**
+     * Without the pool's values, because any of them may be a secret.
+     *
+     * <p>The generated {@code toString} printed {@code poolProperties} whole,
+     * and that map holds whatever {@code jdbc.password} was configured as -
+     * {@link Properties} being a {@code Hashtable}, its own {@code toString}
+     * prints every entry. So a {@code Config} concatenated into a message put
+     * the database password there.
+     *
+     * <p>No value is printed except the URL, and that with its authority
+     * scrubbed. Not an allow-list of safe keys, deliberately: every
+     * {@code pool.*} key is passed through to HikariCP untouched, so a
+     * deployment can set {@code dataSource.password} or anything a third-party
+     * {@code DataSource} invents, and a list of names known to be safe is a
+     * list somebody has to maintain against names nobody has seen. The keys
+     * alone answer the question this line is usually asked - which pool
+     * settings did it actually read - and the one value worth seeing is the
+     * one printed.
+     */
+    @Override
+    public String toString() {
+        var url = poolProperties.getProperty("jdbcUrl");
+        var names = poolProperties.stringPropertyNames().stream()
+                .filter(name -> !name.equals("jdbcUrl"))
+                .sorted()
+                .toList();
+        return "Config[roots=" + roots
+                + ", scanIntervalSeconds=" + scanIntervalSeconds
+                + ", maxConcurrentLoads=" + maxConcurrentLoads
+                + ", jdbcUrl=" + (url == null ? "(none)" : Jdbc.scrubbed(url))
+                + ", poolProperties=" + names
+                + "]";
+    }
+
+    /**
      * Reads the file, resolving any relative {@code xldr.roots} against the
      * directory the file is in.
      * <p>

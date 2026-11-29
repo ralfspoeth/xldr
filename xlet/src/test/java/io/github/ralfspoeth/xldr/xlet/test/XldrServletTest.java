@@ -658,7 +658,14 @@ class XldrServletTest {
             servlet.init(configWith(Map.of(), Map.of("specs", dir.toString())));
 
             var recorded = new Proxies.Recorded();
-            servlet.post(Proxies.post("text/csv", Map.of("spec", "people"), TWO_PEOPLE), recorded);
+            // with a charset, unlike every other post in this class, and for
+            // the sake of one assertion below: baseType exists to reduce
+            // "text/csv; charset=UTF-8" to "text/csv", and a fixture whose
+            // content type is already bare would have it return its argument
+            // unchanged - so the assertion would hold without the method
+            // doing anything
+            servlet.post(Proxies.post("text/csv; charset=UTF-8",
+                    Map.of("spec", "people"), TWO_PEOPLE), recorded);
             assertEquals(200, recorded.status(), recorded.body());
         } finally {
             for (var log : List.of(servletLog, registryLog)) {
@@ -679,9 +686,12 @@ class XldrServletTest {
                 () -> assertTrue(messages.stream().anyMatch(
                                 m -> m.contains("nameOf(") && m.contains(") -> people")),
                         () -> "nameOf did not report the spec name it derived: " + messages),
+                // the argument and the result differ, which is the whole point
+                // of the method and therefore of asserting on both halves
                 () -> assertTrue(messages.stream().anyMatch(
-                                m -> m.contains("baseType(text/csv") && m.endsWith("-> text/csv")),
-                        () -> "baseType did not report the type it reduced to: " + messages),
+                                m -> m.contains("baseType(text/csv; charset=UTF-8)")
+                                        && m.endsWith("-> text/csv")),
+                        () -> "baseType did not report the reduction it performed: " + messages),
                 () -> assertTrue(messages.stream().anyMatch(m -> m.contains("hidden(")),
                         () -> "hidden said nothing about the files it looked at: " + messages));
 

@@ -7,6 +7,34 @@ listed under **Added**; anything incompatible waits for a `2.0` and is listed un
 The versions are the git tags `xldr-<version>`; the published artifacts carry the same version under the group
 `io.github.ralfspoeth.xldr`.
 
+## Unreleased
+
+### Fixed
+
+- **A configured database password could reach a log, a message or a debugger**, through two generated
+  `toString`s in `server`.
+
+  `Jdbc` is a record with `password` as a component, and a record's `toString` prints every one of them - so
+  anywhere a `Jdbc` was concatenated into a message or handed to a logger, the password went with it. `Config`
+  leaked the same value indirectly: it holds the pool settings as `Properties`, which is a `Hashtable` and prints
+  every entry, and `jdbc.password` is among them.
+
+  Both now have a `toString` of their own. `Jdbc` prints the URL, the user, and whether a password is set -
+  `(none)` or `****` - because whether one is configured is diagnostic and what it says is not. `Config` prints its
+  roots, its interval, its concurrency, the URL, and the *names* of the pool properties and none of their values.
+
+  Not an allow-list of safe keys, deliberately: every `pool.*` key is passed through to HikariCP untouched, so a
+  deployment can set `dataSource.password` or whatever a third-party `DataSource` invents, and a list of names
+  known to be safe is a list somebody has to maintain against names nobody has seen yet. The keys alone answer what
+  that line is usually asked - which pool settings were actually read.
+
+  Both URLs are printed with the authority's credentials removed, so `//dbuser:secret@host/db` reads as
+  `//host/db`. That is the second place a password hides and the one nobody thinks of, being inside a string that
+  otherwise wants printing.
+
+  Found while assessing whether `@Log` was worth using in `app`: it was not, and the reason it was not is that the
+  one parameter there worth rendering is a `Config`.
+
 ## 1.4.1
 
 A patch, and by the rule 1.0.0 set: it fixes something and adds nothing. No public member changed, the mapping-spec

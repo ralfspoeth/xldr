@@ -51,6 +51,43 @@ public record Jdbc(String url, @Nullable String user, @Nullable String password)
      */
     public static final String URL_KEY = "jdbc.url";
 
+    /**
+     * Without the password, and without one hidden in the URL.
+     *
+     * <p>A record's generated {@code toString} prints every component, so the
+     * default one printed {@code password=secret} to anywhere a {@code Jdbc}
+     * was concatenated into a message, handed to a logger, or looked at in a
+     * debugger. That is the kind of disclosure nobody writes on purpose and
+     * nobody notices either, because it only appears where a password was
+     * configured and the tests use none.
+     *
+     * <p>Whether a password is set is shown, which is diagnostic rather than
+     * disclosure: "the file names no password and the server cannot connect"
+     * is a common half-hour, and the answer is in this line.
+     */
+    @Override
+    public String toString() {
+        return "Jdbc[url=" + scrubbed(url)
+                + ", user=" + user
+                + ", password=" + (password == null ? "(none)" : "****")
+                + "]";
+    }
+
+    /**
+     * A JDBC URL with any credentials in its authority removed, so that
+     * {@code //dbuser:secret@host/db} prints as {@code //host/db}.
+     *
+     * <p>The authority is the second place a password hides, and the one a
+     * reader does not think of: it is not a component of anything, it is
+     * inside a string that otherwise wants printing. Query parameters are left
+     * alone here - a {@code jdbc.url} in this file carries a host and a
+     * database, and anything after a {@code ?} is a driver setting worth
+     * seeing.
+     */
+    static String scrubbed(String url) {
+        return url.replaceFirst("//[^/@]*@", "//");
+    }
+
     public static final String USER_KEY = "jdbc.user";
 
     public static final String PASSWORD_KEY = "jdbc.password";
