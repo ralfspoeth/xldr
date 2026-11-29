@@ -36,6 +36,12 @@ open module io.github.ralfspoeth.xldr.xlet.test {
     // MBeanServer by object name, rather than off the object behind them
     requires java.management;
 
+    // so that one test can watch what the woven @Log methods emit. System.Logger
+    // lands in java.util.logging by default, and a handler on the two loggers is
+    // how a deployment would see these records too - which is the point of
+    // asserting on them rather than on the bytecode
+    requires java.logging;
+
     // and an adapter for it to read with. Named here rather than used directly:
     // requiring it is what puts it in the graph, and the lookup inside ia then
     // finds it - which is exactly how a deployment chooses its formats

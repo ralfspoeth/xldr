@@ -38,6 +38,24 @@
             <groupId>org.jspecify</groupId>
             <artifactId>jspecify</artifactId>
         </dependency>
+
+        <!--
+            log-weaver's annotations, and provided scope is the whole of how
+            this stays compatible with the rule that no published module here
+            requires a logging framework. @Log is stripped from the class file
+            after weaving, so a woven xlet references nothing of log-api at
+            run time and a consumer taking it from Central gets no new
+            dependency and no opinion about where its records go.
+
+            The weaver targets java.lang.System.Logger itself, which is why
+            this is possible at all: there is no facade to adopt.
+        -->
+        <dependency>
+            <groupId>io.github.ralfspoeth</groupId>
+            <artifactId>log-api</artifactId>
+            <version>1.2</version>
+            <scope>provided</scope>
+        </dependency>
         <!-- the servlet, supplied by the container at runtime. Not managed by
              the parent, this module being the only one that has an opinion -->
         <dependency>
@@ -76,4 +94,31 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                The weaver, at process-classes: it rewrites the class files
+                maven-compiler-plugin has just produced, so the published jar
+                carries the logging and not the annotations.
+
+                Only in this module to begin with. It is the one with helpers
+                worth tracing that say nothing today, and keeping the first
+                bytecode-rewriting step in this build to one artifact means it
+                can be judged on its own.
+            -->
+            <plugin>
+                <groupId>io.github.ralfspoeth</groupId>
+                <artifactId>log-weaver-maven-plugin</artifactId>
+                <version>1.3-SNAPSHOT</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>weave</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>

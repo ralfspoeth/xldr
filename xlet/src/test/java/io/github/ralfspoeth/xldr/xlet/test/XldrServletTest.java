@@ -18,6 +18,10 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.*;
@@ -603,5 +607,90 @@ class XldrServletTest {
             }
         }
         return found;
+    }
+
+    // ── What the woven @Log methods actually emit ────────────────────────────
+
+    /**
+     * The five {@code @Log} methods, observed rather than assumed.
+     *
+     * <p>The build proves they were woven - the plugin reports it and the
+     * synthetic helpers are in the class files. It does not prove the records
+     * read well, and that is the only thing anybody will care about at three
+     * in the morning. So this drives them the way a deployment does, through
+     * {@code init} and one post, and reads what came out.
+     *
+     * <p>Through {@code java.util.logging}, because that is where
+     * {@code System.Logger} lands by default and therefore what a deployment
+     * sees. {@code DEBUG} arrives as {@code FINE}. Setting the level is also
+     * what makes the suppliers run at all: unloggable records never format,
+     * which is the laziness the weaver preserves and which this incidentally
+     * confirms - the assertions below could not pass if the message were built
+     * eagerly and discarded.
+     */
+    @Test
+    void theWovenMethodsSayWhatTheyWereToldTo(@TempDir Path dir) throws Exception {
+        Files.writeString(dir.resolve("people.json"), PEOPLE_SPEC);
+
+        var records = new ArrayList<LogRecord>();
+        var handler = new Handler() {
+            @Override public void publish(LogRecord record) { records.add(record); }
+            @Override public void flush() {}
+            @Override public void close() {}
+        };
+        handler.setLevel(Level.ALL);
+
+        var servletLog = Logger.getLogger("io.github.ralfspoeth.xldr.xlet.XldrServlet");
+        var registryLog = Logger.getLogger("io.github.ralfspoeth.xldr.xlet.SpecRegistry");
+        // null, normally: a logger with no level of its own inherits its
+        // parent's, and getLevel() says so by returning nothing. setLevel(null)
+        // puts that back. List.of would reject them, which is how this was
+        // found
+        var servletLevel = servletLog.getLevel();
+        var registryLevel = registryLog.getLevel();
+        try {
+            for (var log : List.of(servletLog, registryLog)) {
+                log.setLevel(Level.FINE);
+                log.addHandler(handler);
+            }
+
+            var servlet = new Testable(Proxies.dataSource(JDBC_URL).dataSource());
+            servlet.init(configWith(Map.of(), Map.of("specs", dir.toString())));
+
+            var recorded = new Proxies.Recorded();
+            servlet.post(Proxies.post("text/csv", Map.of("spec", "people"), TWO_PEOPLE), recorded);
+            assertEquals(200, recorded.status(), recorded.body());
+        } finally {
+            for (var log : List.of(servletLog, registryLog)) {
+                log.removeHandler(handler);
+            }
+            servletLog.setLevel(servletLevel);
+            registryLog.setLevel(registryLevel);
+        }
+
+        var messages = records.stream().map(LogRecord::getMessage).toList();
+
+        assertAll(
+                // the prefix and the weaver's ": ", on the one method that has one
+                () -> assertTrue(messages.stream().anyMatch(
+                                m -> m.startsWith("configuration: ") && m.contains("inherited(specs)")),
+                        () -> "no prefixed configuration record: " + messages),
+                // a return value at the end, which is the shape everything shares
+                () -> assertTrue(messages.stream().anyMatch(
+                                m -> m.contains("nameOf(") && m.contains(") -> people")),
+                        () -> "nameOf did not report the spec name it derived: " + messages),
+                () -> assertTrue(messages.stream().anyMatch(
+                                m -> m.contains("baseType(text/csv") && m.endsWith("-> text/csv")),
+                        () -> "baseType did not report the type it reduced to: " + messages),
+                () -> assertTrue(messages.stream().anyMatch(m -> m.contains("hidden(")),
+                        () -> "hidden said nothing about the files it looked at: " + messages));
+
+        // and the one that is entry-only, which is the assertion that would
+        // fail if somebody "fixed" it to log its return: a MappingSpec rendered
+        // into a log line is a wall of nested selectors on every request
+        var get = messages.stream().filter(m -> m.contains(".get(people)")).toList();
+        assertFalse(get.isEmpty(), () -> "no record for the spec lookup: " + messages);
+        assertTrue(get.stream().noneMatch(m -> m.contains(" -> ")),
+                () -> "the spec lookup must be entry-only: " + get);
     }
 }

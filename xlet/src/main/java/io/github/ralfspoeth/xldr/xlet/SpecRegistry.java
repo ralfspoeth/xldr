@@ -1,5 +1,6 @@
 package io.github.ralfspoeth.xldr.xlet;
 
+import io.github.ralfspoeth.log.api.Log;
 import io.github.ralfspoeth.xldr.ia.InputAdapterFactory;
 import io.github.ralfspoeth.xldr.spec.MappingSpec;
 import io.github.ralfspoeth.xldr.spec.io.MappingSpecReader;
@@ -16,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+import static java.lang.System.Logger.Level.DEBUG;
 import static java.lang.System.Logger.Level.INFO;
 import static java.util.Objects.requireNonNullElse;
 
@@ -207,6 +209,13 @@ final class SpecRegistry {
      * is the failure the message in {@link #put} was written to prevent. No
      * spec is named with a leading dot, so this gives up nothing.
      */
+    /*
+     * Which files were skipped and which were read, one line each. Had this
+     * been here before 1.4.1, the .DS_Store that stopped a deployment from
+     * starting would have been self-evident at DEBUG instead of arriving as
+     * "no reader for this format".
+     */
+    @Log(level = DEBUG, catchExceptions = false)
     private static boolean hidden(String fileName) {
         return fileName.startsWith(".");
     }
@@ -214,6 +223,12 @@ final class SpecRegistry {
     /**
      * {@code /WEB-INF/specs/statements.json} is the spec named {@code statements}.
      */
+    /*
+     * The rule that a spec's name is its base name, made visible: readers have
+     * misread it as being about the extension, and a line reading
+     * "nameOf(/WEB-INF/specs/customers.json) -> customers" settles it.
+     */
+    @Log(level = DEBUG, catchExceptions = false)
     private static String nameOf(String resource) {
         var file = resource.substring(resource.lastIndexOf('/') + 1);
         var dot = file.lastIndexOf('.');
@@ -223,6 +238,15 @@ final class SpecRegistry {
     /**
      * @return the spec of that name, or {@code null} if the deployment carries none
      */
+    /*
+     * Entry only - logReturn = false - and that is deliberate rather than a
+     * default. The return is a whole MappingSpec, and rendering one into a log
+     * line would produce a wall of nested field and record selectors on every
+     * request. What is worth knowing is which spec was asked for, which is the
+     * parameter; whether it existed is already answered by the 404 and by the
+     * spec names logged at startup.
+     */
+    @Log(level = DEBUG, logReturn = false, catchExceptions = false)
     @Nullable MappingSpec get(String name) {
         return specs.get(name);
     }

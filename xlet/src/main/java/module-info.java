@@ -14,6 +14,11 @@ module io.github.ralfspoeth.xldr.xlet {
     // null specs
     requires static org.jspecify;
 
+    // the @Log annotations, which the weaver strips from the class files after
+    // reading them - so nothing of log-api is referenced at run time and this
+    // module asks a consumer for nothing. `requires static` says exactly that
+    requires static io.github.ralfspoeth.log.api;
+
     // supplied by the container, hence provided scope in the pom
     requires jakarta.servlet;
 

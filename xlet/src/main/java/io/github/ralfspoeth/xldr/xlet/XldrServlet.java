@@ -1,5 +1,6 @@
 package io.github.ralfspoeth.xldr.xlet;
 
+import io.github.ralfspoeth.log.api.Log;
 import io.github.ralfspoeth.xldr.ia.InputAdapterFactory;
 import io.github.ralfspoeth.xldr.ldr.Loader;
 import io.github.ralfspoeth.xldr.ldr.Statistics;
@@ -381,6 +382,18 @@ public class XldrServlet extends HttpServlet {
     /**
      * {@code text/csv; charset=UTF-8} is {@code text/csv} to an adapter.
      */
+    /*
+     * Woven rather than written, which is the point of the annotation: a pure
+     * function whose answer decides a 415 and which said nothing at all until
+     * now. DEBUG, because on a working deployment nobody wants a line per
+     * request, and the moment somebody is surprised by a refusal this is the
+     * first thing to turn on.
+     *
+     * catchExceptions = false because there is nothing here that throws, and a
+     * handler woven round a body that cannot fail is an entry in the exception
+     * table for no reason.
+     */
+    @Log(level = DEBUG, catchExceptions = false)
     private static @Nullable String baseType(@Nullable String contentType) {
         if (contentType == null) {
             return null;
@@ -472,6 +485,13 @@ public class XldrServlet extends HttpServlet {
      * Blank counts as absent, so a half-edited {@code <param-value/>} is no
      * setting rather than a name made of nothing.
      */
+    /*
+     * The init-param-then-context-param resolution, which is where a
+     * deployment's configuration actually comes from and which has never been
+     * visible. "configuration: XldrServlet.inherited(specs) -> /etc/xldr/specs"
+     * answers the question that otherwise needs a debugger.
+     */
+    @Log(level = DEBUG, message = "configuration", catchExceptions = false)
     private @Nullable String inherited(String name) {
         var value = getInitParameter(name);
         if (value == null || value.isBlank()) {
