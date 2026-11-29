@@ -7,6 +7,8 @@ listed under **Added**; anything incompatible waits for a `2.0` and is listed un
 The versions are the git tags `xldr-<version>`; the published artifacts carry the same version under the group
 `io.github.ralfspoeth.xldr`.
 
+## Unreleased
+
 ## 1.4.2
 
 A patch, by the same rule 1.4.1 followed: it fixes something and adds nothing a consumer can reach. No public
