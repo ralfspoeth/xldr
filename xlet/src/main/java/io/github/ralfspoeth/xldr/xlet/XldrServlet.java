@@ -102,7 +102,7 @@ public class XldrServlet extends HttpServlet {
         specs = SpecRegistry.read(getServletContext(), inherited("specs"));
         dataSource = dataSource();
         environment = environment();
-        target = refuseUnusable(target());
+        target = refuseUnusable(target(), dataSource);
         int concurrent = number("maxConcurrentLoads", 4);
         permits = new Semaphore(concurrent);
         acquireTimeoutMillis = number("acquireTimeoutMillis", 2_000);
@@ -406,15 +406,13 @@ public class XldrServlet extends HttpServlet {
     }
 
     /**
-     * What a spec's {@code ${env.…}} expressions resolve against: the container's
-     * environment, which is the servlet's counterpart of the feed's
-     * {@code env.properties}. Context-params first so that a servlet's own
-     * init-params override them, the more specific winning.
-     */
-    /**
      * What a spec's {@code ${env.…}} expressions resolve against: the
      * context's init-params and then the servlet's own, under an {@code env.}
-     * prefix.
+     * prefix - the servlet's counterpart of a feed's {@code env.properties}.
+     *
+     * <p>Context-params first, so that a servlet's own init-params override
+     * them: the more specific wins, as it does for {@code schema} and
+     * {@code catalog}.
      *
      * <p><strong>Not the process environment</strong>, which the prefix
      * invites and which the README claimed until 1.4.2. No
@@ -489,10 +487,10 @@ public class XldrServlet extends HttpServlet {
      * all. That is a real change in behaviour and not one this setting is
      * entitled to make on everyone's behalf.
      */
-    private Target refuseUnusable(Target given) throws ServletException {
+    private static Target refuseUnusable(Target given, DataSource dataSource) throws ServletException {
         if (!given.isEmpty()) {
             try (var connection = dataSource.getConnection()) {
-                Loader.refuseUnusableTarget(target, connection);
+                Loader.refuseUnusableTarget(given, connection);
             } catch (SQLException e) {
                 throw new ServletException(e.getMessage(), e);
             }
