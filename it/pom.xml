@@ -28,6 +28,32 @@
                     <skipPublishing>true</skipPublishing>
                 </configuration>
             </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-javadoc-plugin</artifactId>
+                <configuration>
+                    <!-- detectOfflineLinks defaults to true: for every reactor
+                         dependency the plugin adds a -linkoffline pointing at
+                         ${project.url}/<module>/apidocs. Here that synthesises
+                         https://github.com/ralfspoeth/xldr/ia-impl/csv/apidocs/
+                         and four siblings, which are not real locations - no
+                         apidocs are published anywhere, and project.url is the
+                         repository.
+
+                         In this module they also warn. The five adapters are
+                         `provided` dependencies for service binding only: no
+                         source file here names an adapter type and module-info
+                         does not require one, so javadoc puts them on the
+                         classpath, in the unnamed module, and then reports that
+                         it is linking named-module documentation from there.
+
+                         Off here rather than in the parent because the parent is
+                         shared with other projects. If apidocs ever get
+                         published, configure <links> explicitly instead - which
+                         is the honest version of what this flag guesses at. -->
+                    <detectOfflineLinks>false</detectOfflineLinks>
+                </configuration>
+            </plugin>
             <!--
                 Bare on purpose, and not removable. The integration-test and
                 verify goals are bound in plumbum's pluginManagement, two poms

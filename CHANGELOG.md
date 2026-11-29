@@ -35,6 +35,21 @@ The versions are the git tags `xldr-<version>`; the published artifacts carry th
   Found while assessing whether `@Log` was worth using in `app`: it was not, and the reason it was not is that the
   one parameter there worth rendering is a `Config`.
 
+### Documented
+
+- **`env.*` is the deployment descriptor, not the process environment.** `xlet`'s README said "the container's
+  environment", which was never what the code did and which the prefix invites a reader to assume.
+  `environment()` reads context-params and servlet init-params under an `env.` prefix and nothing else - no
+  `System.getenv`, no system properties. For a war that is the container's own contract: `web.xml` is where a
+  deployment says what this deployment is, and a containerised war, which cannot edit a file inside itself, has
+  the injection done by whatever registers the servlet - as `xldr-xui` does, passing init-params from its own
+  configuration, which does read the environment.
+
+  The javadoc on `environment()` now says the same thing in the same words, along with the two facts a reader of
+  either document needs next: that a servlet's own init-param overrides a context-param of the same name, and
+  that keys are logged and values never, because an `env.` value is substituted into a spec and a deployment will
+  eventually put a credential in one.
+
 ## 1.4.1
 
 A patch, and by the rule 1.0.0 set: it fixes something and adds nothing. No public member changed, the mapping-spec
