@@ -110,7 +110,7 @@
             <plugin>
                 <groupId>io.github.ralfspoeth</groupId>
                 <artifactId>log-weaver-maven-plugin</artifactId>
-                <version>1.3-SNAPSHOT</version>
+                <version>1.2</version>
                 <executions>
                     <execution>
                         <goals>
