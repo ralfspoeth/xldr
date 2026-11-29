@@ -4,7 +4,7 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <log.weaver.version>1.0</log.weaver.version>
+        <log.weaver.version>1.2</log.weaver.version>
         <!-- a property rather than a literal because jetty-sample needs the same
              version a second time, as a dependency of the Jetty plugin: plugin
              dependencies do not inherit dependencyManagement, and two places
@@ -102,6 +102,13 @@
                 <groupId>org.postgresql</groupId>
                 <artifactId>postgresql</artifactId>
                 <version>42.7.15</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.ralfspoeth</groupId>
+                <artifactId>log-weaver-bom</artifactId>
+                <version>${log.weaver.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
             <dependency>
                 <groupId>org.slf4j</groupId>
@@ -226,6 +233,30 @@
                             <phase>clean</phase>
                             <goals>
                                 <goal>clean</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
+                <!--
+                The version and the execution, so that a module adopting the
+                weaver declares the plugin and nothing else. It is managed
+                here and activated nowhere: `xlet` is the only module whose
+                build names it, which is what keeps the first
+                bytecode-rewriting step in this build to one artifact - see
+                the reason beside that declaration.
+
+                The goal is bound to process-classes by the plugin's own
+                default, so the execution block here is only saying that the
+                goal runs at all.
+            -->
+                <plugin>
+                    <groupId>io.github.ralfspoeth</groupId>
+                    <artifactId>log-weaver-maven-plugin</artifactId>
+                    <version>${log.weaver.version}</version>
+                    <executions>
+                        <execution>
+                            <goals>
+                                <goal>weave</goal>
                             </goals>
                         </execution>
                     </executions>

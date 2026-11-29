@@ -53,7 +53,6 @@
         <dependency>
             <groupId>io.github.ralfspoeth</groupId>
             <artifactId>log-api</artifactId>
-            <version>1.2</version>
             <scope>provided</scope>
         </dependency>
         <!-- the servlet, supplied by the container at runtime. Not managed by
@@ -110,14 +109,6 @@
             <plugin>
                 <groupId>io.github.ralfspoeth</groupId>
                 <artifactId>log-weaver-maven-plugin</artifactId>
-                <version>1.2</version>
-                <executions>
-                    <execution>
-                        <goals>
-                            <goal>weave</goal>
-                        </goals>
-                    </execution>
-                </executions>
             </plugin>
         </plugins>
     </build>

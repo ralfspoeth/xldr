@@ -84,7 +84,9 @@ public class XldrServlet extends HttpServlet {
     private volatile SpecRegistry specs;
     private DataSource dataSource;
     private Map<String, Object> environment;
-    /** the schema and catalog every load through this servlet writes into */
+    /**
+     * the schema and catalog every load through this servlet writes into
+     */
     private Target target;
     private Semaphore permits;
     private long acquireTimeoutMillis;
@@ -114,15 +116,6 @@ public class XldrServlet extends HttpServlet {
     }
 
     /**
-     * Unregisters the MXBean, which is the whole of what this servlet has to undo.
-     * <p>
-     * Not housekeeping: the platform {@code MBeanServer} outlives the web
-     * application, so a bean left behind holds a strong reference to a class
-     * loaded by this application's class loader, and every redeploy would then
-     * leak that loader and everything under it. Nothing else here needs undoing -
-     * the {@code DataSource} belongs to the container, the specs are immutable,
-     * and a load in flight holds no state on this object.
-     * <p>
      * Re-read the specs and serve what is there now.
      * <p>
      * For a deployment that installs specs while running - an administrative
@@ -172,6 +165,16 @@ public class XldrServlet extends HttpServlet {
         LOG.log(INFO, () -> "specs reloaded: " + reread.names());
     }
 
+    /**
+     * Unregisters the MXBean, which is the whole of what this servlet has to undo.
+     * <p>
+     * Not housekeeping: the platform {@code MBeanServer} outlives the web
+     * application, so a bean left behind holds a strong reference to a class
+     * loaded by this application's class loader, and every redeploy would then
+     * leak that loader and everything under it. Nothing else here needs undoing -
+     * the {@code DataSource} belongs to the container, the specs are immutable,
+     * and a load in flight holds no state on this object.
+     */
     @Override
     public void destroy() {
         try {
@@ -437,7 +440,7 @@ public class XldrServlet extends HttpServlet {
      *     &lt;param-value&gt;staging&lt;/param-value&gt;
      * &lt;/init-param&gt;
      * </pre>
-     *
+     * <p>
      * Both are optional and usually absent: a {@code DataSource} configured for
      * one application generally connects as a user whose search path already
      * finds its tables, which is why this went unmissed until the file server
@@ -510,6 +513,7 @@ public class XldrServlet extends HttpServlet {
      * also the seam the tests use, which is worth admitting - but a method that
      * exists only for tests would be a different thing from one that happens to
      * suit them.
+     *
      * @throws ServletException whenever fromJndi throws
      */
     protected DataSource dataSource() throws ServletException {
