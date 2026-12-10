@@ -4,7 +4,7 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <log.weaver.version>1.2</log.weaver.version>
+        <log.weaver.version>1.2.1</log.weaver.version>
         <!-- a property rather than a literal because jetty-sample needs the same
              version a second time, as a dependency of the Jetty plugin: plugin
              dependencies do not inherit dependencyManagement, and two places
